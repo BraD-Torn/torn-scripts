@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Gym Gains Calculator
 // @namespace    https://www.torn.com/profiles.php?XID=1632938
-// @version      1.14.3
+// @version      1.15.0
 // @description  Gym gains calculator in a drop-down above the gym on the Torn gym page. Pulls your stats, Happy, gym and perks from the Torn API.
 // @author       _BraD_ [1632938]
 // @copyright    2026, _BraD_ [1632938]. All rights reserved.
@@ -244,25 +244,22 @@ footer{max-width:1200px;margin:0 auto;padding:0 20px 30px;color:var(--muted);fon
   </section>
 
   <section data-tab="prices">
-    <h2>Prices <small>$ each</small></h2>
-    <div class="grid">
-      <label>Xanax $<input type="text" id="cXan" value="0"></label>
-      <label>Points refill $<input type="text" id="cRefill" value="0"></label>
-      <label>FHC $<input type="text" id="cFhc" value="0"></label>
-      <label>Energy can $<input type="text" id="cCan" value="0"></label>
-      <label>Candy $<input type="text" id="cCandy" value="0"></label>
-      <label>eDVD $<input type="text" id="cEdvd" value="0"></label>
-      <label>Ecstasy $<input type="text" id="cEcs" value="0"></label>
-      <label>Point price $<input type="text" id="cPoint" value="0"></label>
-      <label>Points per refill<input type="number" id="ptsRefill" value="25" min="0"></label>
+    <h2>Prices <small>from the item market</small></h2>
+    <div hidden>
+      <input type="text" id="cXan" value="0"><input type="text" id="cRefill" value="0"><input type="text" id="cFhc" value="0">
+      <input type="text" id="cCan" value="0"><input type="text" id="cCandy" value="0"><input type="text" id="cEdvd" value="0">
+      <input type="text" id="cEcs" value="0"><input type="text" id="cPoint" value="0"><input type="number" id="ptsRefill" value="30">
+      <input type="checkbox" id="liveOn" checked>
+    </div>
+    <div class="msgs" id="liveStatus"><p class="hint">Needs your API key (⚙ Settings).</p></div>
+    <div class="grid" style="margin-top:10px">
       <label>Energy can type<select id="canType"><option value="">Pull items list first</option></select></label>
       <label>Candy type<select id="candyType"><option value="">Pull items list first</option></select></label>
     </div>
-    <label class="chk" style="padding-top:10px"><input type="checkbox" id="liveOn" checked> Follow the cheapest item market prices (refreshes every 30 minutes)</label> <button class="btn ghost" id="liveNow" type="button" style="margin-top:6px">Refresh prices now</button>
-    <div class="msgs" id="liveStatus"><p class="hint">Needs your API key. Energy cans default to the cheapest 30E can on the market. Picking a specific can or candy fills in its energy or Happy.</p></div>
+    <button class="btn ghost" id="liveNow" type="button" style="margin-top:10px">Refresh prices now</button>
+    <p class="hint">Prices are the cheapest item market listings, refreshed every 30 minutes. A points refill is priced at 30 points. Energy cans default to the cheapest 30E can; picking a can or candy type also sets its energy or Happy.</p>
     <h2 style="margin-top:14px">Total cost</h2>
     <table id="costTable"></table>
-    <p class="hint">Refill price = point price × points per refill. Check the points-per-refill figure on your points page.</p>
   </section>
 
 </div>
@@ -398,9 +395,9 @@ footer{max-width:1200px;margin:0 auto;padding:0 20px 30px;color:var(--muted);fon
 
     <div class="callout" id="seCheck">Your stat enhancer check appears here once the calculator has run.</div>
     <div class="grid" style="margin-top:10px">
-      <label>Stat enhancer price $<input type="text" id="cSe" value="450m"></label>
+      <input type="text" id="cSe" value="450m" hidden>
     </div>
-    <p class="hint">Follows the cheapest item market price for the enhancer that matches the stat you've picked on the Stat &amp; gym tab, when live prices are on (Prices tab).</p>
+    <p class="hint">The price is the cheapest item market listing for the enhancer that matches the stat you've picked on the Stat &amp; gym tab ($450m from Nikeh Sports until prices load).</p>
 
     <h3>What they are</h3>
     <p>Stat enhancers (SEs) are single-use items that permanently add <b>1% to one battle stat</b>:</p>
@@ -1028,6 +1025,7 @@ $("liveOn").addEventListener("change",()=>{ setReadOnly(); applyPrices(); calc()
 buildItemSelects();
 
 load();
+$("liveOn").checked=true; $("ptsRefill").value="30";
 $("donatorJ").checked=$("donator").checked;
 { let st=null; try{ st=localStorage.getItem(TAB_KEY); }catch(e){}
   if(st!=="api"&&!TABS.some(x=>x[0]===st)) st=getKey()?"proj":"api";

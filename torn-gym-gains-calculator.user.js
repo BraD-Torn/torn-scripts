@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Gym Gains Calculator
 // @namespace    https://www.torn.com/profiles.php?XID=1632938
-// @version      1.14.2
+// @version      1.14.3
 // @description  Gym gains calculator in a drop-down above the gym on the Torn gym page. Pulls your stats, Happy, gym and perks from the Torn API.
 // @author       _BraD_ [1632938]
 // @copyright    2026, _BraD_ [1632938]. All rights reserved.
@@ -10,8 +10,8 @@
 // @run-at       document-idle
 // @grant        none
 // @connect      api.torn.com
-// @downloadURL  https://raw.githubusercontent.com/bradleighadams16/torn-scripts/main/torn-gym-gains-calculator.user.js
-// @updateURL    https://raw.githubusercontent.com/bradleighadams16/torn-scripts/main/torn-gym-gains-calculator.user.js
+// @downloadURL  https://raw.githubusercontent.com/BraD-Torn/torn-scripts/main/torn-gym-gains-calculator.user.js
+// @updateURL    https://raw.githubusercontent.com/BraD-Torn/torn-scripts/main/torn-gym-gains-calculator.user.js
 // ==/UserScript==
 
 /*

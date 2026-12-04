@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Gym Gains Calculator
 // @namespace    https://www.torn.com/profiles.php?XID=1632938
-// @version      1.15.0
+// @version      1.16.0
 // @description  Gym gains calculator in a drop-down above the gym on the Torn gym page. Pulls your stats, Happy, gym and perks from the Torn API.
 // @author       _BraD_ [1632938]
 // @copyright    2026, _BraD_ [1632938]. All rights reserved.
@@ -180,6 +180,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 20px 30px;color:var(--muted);fon
       <label>Energy per train<input type="number" id="eTrain" step="5" value="10"></label>
     </div>
     <p class="hint">Preset dots and energy per train are community figures. Check them on your gym page. Specialist gyms have stat-ratio entry rules.</p>
+    <p class="hint good" id="gymFollow"></p>
   </section>
 
   <section data-tab="happy">
@@ -884,6 +885,7 @@ async function pull(){
     buildGyms(c.gyms);
     u._at=Date.now(); apiData=u;
     applyApi(); calc();
+    seenGym=null; lastWelcome=null; lastButton=null; syncGymFromPage();   // the gym page is newer than the API
   }catch(err){ status('<span class="bad">Couldn\'t pull stats: '+escapeHtml(err.message)+'</span>'); }
 }
 $("apiFetch").addEventListener("click",pull);
@@ -1043,6 +1045,42 @@ calc();
 if($("apiAuto").checked&&getKey()) pull();
 setReadOnly(); applyPrices(); calc(); liveStatusRender();
 setInterval(liveTick,5000); setTimeout(liveTick,3000);
+
+/* ---------- Follow the gym that's active on Torn's gym page ---------- */
+// Torn shows "Welcome to <b>Gym</b>!" after you switch, and marks the active gym button.
+const normGym=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function tornGymSignals(){
+  const gr=document.querySelector("#gymroot")||document.body;
+  let welcome=null, button=null;
+  for(const el of gr.querySelectorAll("p")){
+    if(/welcome to/i.test(el.textContent)){ const b=el.querySelector("b,strong"); if(b&&b.textContent.trim()){ welcome=b.textContent.trim(); break; } }
+  }
+  const btn=gr.querySelector('button[class*="gymButton"][class*="active"]');
+  if(btn){ const n=(btn.getAttribute("aria-label")||"").replace(/\.\s*Membership cost[\s\S]*$/i,"").trim(); if(n) button=n; }
+  return {welcome,button};
+}
+// React only when one of the two signals changes to a new gym, so a training message
+// replacing the welcome text never flips the dropdown back.
+let seenGym=null, lastWelcome=null, lastButton=null;
+function syncGymFromPage(){
+  const {welcome,button}=tornGymSignals();
+  let name=null;
+  if(welcome&&welcome!==lastWelcome) name=welcome;
+  else if(button&&button!==lastButton) name=button;
+  if(welcome) lastWelcome=welcome; if(button) lastButton=button;
+  if(seenGym===null&&!name) name=welcome||button;
+  if(!name||name===seenGym) return;
+  const first=seenGym===null; seenGym=name;
+  const i=GYMS.findIndex(g=>g.d&&normGym(g.n)===normGym(name));
+  if(i<1){ $("gymFollow").textContent=""; return; }
+  $("gymFollow").textContent="Following your active gym on Torn: "+GYMS[i].n+".";
+  if(first&&gymSel.value==="0") return;   // keep custom dots typed in before the page loaded
+  if(gymSel.value===String(i)) return;
+  gymSel.value=String(i); applyGym(); calc();
+}
+{ let gt=null; const gmo=new MutationObserver(()=>{ clearTimeout(gt); gt=setTimeout(syncGymFromPage,250); });
+  gmo.observe(document.body,{childList:true,subtree:true,characterData:true});
+  setTimeout(syncGymFromPage,500); }
 
 }
 // Torn PDA can inject at "start", before the page body exists: wait for it if so.

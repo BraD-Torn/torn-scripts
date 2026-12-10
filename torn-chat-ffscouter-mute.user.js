@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Chat - FFScouter Estimates, Retal & Mute
 // @namespace    torn-ffscouter-chat
-// @version      3.15.1
+// @version      3.16.0
 // @description  FFScouter stat estimates next to names across Torn, Retal / Mugged me buttons on events, and a chat upgrade: mute players, reply and @mention, copy messages, resizable chat windows, emoji keyboard, GIPHY GIFs, screenshot sharing, search, faction members and online count. Works in Chrome, Firefox and Torn PDA.
 // @author       _BraD_
 // @license      All Rights Reserved
@@ -120,7 +120,7 @@
 // example \uD83D\uDE00 is the grinning face). Torn PDA can't load files containing
 // emoji characters directly; the browser turns the codes back into emojis when it runs.
 
-const SCRIPT_VERSION = '3.15.1';
+const SCRIPT_VERSION = '3.16.0';
 
 (async function () {
     'use strict';
@@ -2369,6 +2369,7 @@ const SCRIPT_VERSION = '3.15.1';
             const h = mode === 'l' ? r.height : Math.min(window.innerHeight - 10, Math.max(RZ_MIN_H, r.height - dy));
             mute.chatSizes[key] = { w: Math.round(w), h: Math.round(h) };
             rzRender();
+            chatLayoutFix();
         };
         const up = () => {
             document.removeEventListener('pointermove', move, true);
@@ -2385,6 +2386,7 @@ const SCRIPT_VERSION = '3.15.1';
     function rzReset(win) {
         delete mute.chatSizes[win.dataset.tcmRz];
         rzRender();
+        chatLayoutFix();
         storeSet(MUTE_KEY, JSON.stringify(mute));
         toast('Chat window size reset.');
     }
@@ -2412,6 +2414,35 @@ const SCRIPT_VERSION = '3.15.1';
         });
         grip.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); rzReset(win); });
         win.append(grip, top, left);
+    }
+
+    // Torn lines chat windows up from the right assuming they're all its own width, so a
+    // resized window would sit on top of its neighbours. Shift each window left by however
+    // much wider the windows to its right are (or right, if they're narrower).
+    function chatLayoutFix() {
+        const grids = new Set();
+        document.querySelectorAll('#chatRoot [data-tcm-win]').forEach(win => {
+            let it = win;
+            while (it.parentElement && it.parentElement.id !== 'chatRoot' && getComputedStyle(it.parentElement).display !== 'grid') it = it.parentElement;
+            if (it.parentElement && getComputedStyle(it.parentElement).display === 'grid') grids.add(it.parentElement);
+        });
+        grids.forEach(grid => {
+            const items = [...grid.children].filter(c => c.offsetWidth > 0 && getComputedStyle(c).position !== 'fixed').map(item => {
+                const m = (item.style.transform || '').match(/translateX\((-?[\d.]+)px\)/);
+                const win = item.querySelector('[data-tcm-win]');
+                const w = (win || item).offsetWidth;
+                const torn = win ? (parseFloat(win.style.width) || w) : w; // the width Torn thinks it is
+                return { item, tx: m ? parseFloat(m[1]) : 0, extra: w - torn, full: w >= window.innerWidth - 20 };
+            });
+            if (items.some(i => i.full)) { items.forEach(i => { if (i.item.style.translate) i.item.style.translate = ''; }); return; }
+            items.sort((a, b) => b.tx - a.tx); // rightmost first
+            let shift = 0;
+            for (const i of items) {
+                const want = shift ? `${Math.round(shift)}px 0px` : '';
+                if (i.item.style.translate !== want) i.item.style.translate = want;
+                shift -= i.extra;
+            }
+        });
     }
 
     function resizeScan() {
@@ -5618,7 +5649,7 @@ const SCRIPT_VERSION = '3.15.1';
         // muting runs on the next frame so muted messages don't flash up
         if (!muteFrame) {
             muteFrame = true;
-            requestAnimationFrame(() => { muteFrame = false; muteScan(); textScan(); searchPass(); chatGifScan(); winScan(); selectPass(); resizeScan(); replyScan(); });
+            requestAnimationFrame(() => { muteFrame = false; muteScan(); textScan(); searchPass(); chatGifScan(); winScan(); selectPass(); resizeScan(); chatLayoutFix(); replyScan(); });
         }
         if (rescanTimer) return;
         rescanTimer = setTimeout(() => {

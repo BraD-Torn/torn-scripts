@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Chat - FFScouter Estimates, Retal & Mute
 // @namespace    torn-ffscouter-chat
-// @version      3.16.0
+// @version      3.16.1
 // @description  FFScouter stat estimates next to names across Torn, Retal / Mugged me buttons on events, and a chat upgrade: mute players, reply and @mention, copy messages, resizable chat windows, emoji keyboard, GIPHY GIFs, screenshot sharing, search, faction members and online count. Works in Chrome, Firefox and Torn PDA.
 // @author       _BraD_
 // @license      All Rights Reserved
@@ -120,7 +120,7 @@
 // example \uD83D\uDE00 is the grinning face). Torn PDA can't load files containing
 // emoji characters directly; the browser turns the codes back into emojis when it runs.
 
-const SCRIPT_VERSION = '3.16.0';
+const SCRIPT_VERSION = '3.16.1';
 
 (async function () {
     'use strict';
@@ -1683,9 +1683,12 @@ const SCRIPT_VERSION = '3.16.0';
         // Torn's chat list: one "virtualItem" per message or date line
         const vi = list.querySelector('[class*="virtualItem"]');
         if (vi) {
-            // Torn wraps each item in a positioned div: the rows are those wrappers
+            // Torn wraps each item in an absolutely positioned div: the rows are those wrappers.
+            // (Don't climb any further, or with one message on screen the whole list would count as one row.)
             let row = vi;
-            while (row.parentElement && row.parentElement !== list && row.parentElement.childElementCount === 1) row = row.parentElement;
+            const up = vi.parentElement;
+            if (up && up !== list && up.childElementCount === 1 &&
+                (up.style.position === 'absolute' || getComputedStyle(up).position === 'absolute' || (up.parentElement && up.parentElement.childElementCount > 1))) row = up;
             if (row.parentElement && list.contains(row.parentElement)) return [...row.parentElement.children];
         }
         const first = list.querySelector('a[href*="XID="]');
@@ -2484,7 +2487,7 @@ const SCRIPT_VERSION = '3.16.0';
         [data-tcm-theme] .tcm-msg.tcm-msg-self a[class*="sender"] { color: #d6ffcc !important; }
         [data-tcm-theme] .tcm-msg a:not([class*="sender"]):not([class*="avatar"]) { color: #c7b9ff !important; }
         [data-tcm-theme] .tcm-msg.tcm-msg-self a:not([class*="sender"]):not([class*="avatar"]) { color: #fff !important; text-decoration: underline; }
-        [data-tcm-theme] .tcm-divider, [data-tcm-theme] .tcm-divider * { color: #8f86b8 !important; background: transparent !important; }
+        [data-tcm-theme] .tcm-divider:not(:has(a[href*="XID="])), [data-tcm-theme] .tcm-divider:not(:has(a[href*="XID="])) [class*="divider"], [data-tcm-theme] .tcm-divider:not(:has(a[href*="XID="])) [class*="Timestamp"] { color: #8f86b8 !important; background: transparent !important; }
         [data-tcm-theme] [class*="typingIndicator"] { background: #2c2742 !important; color: #b8aee6 !important; }
         [data-tcm-theme] .tcm-themed-input {
             background: #14121c !important; border: 1px solid #4a3f80 !important; border-radius: 9px !important;
@@ -2547,7 +2550,14 @@ const SCRIPT_VERSION = '3.16.0';
             p.list.querySelectorAll('[data-tcm-mk]').forEach(el => { // undo marks from older versions
                 el.classList.remove('tcm-msg', 'tcm-msg-self', 'tcm-divider'); delete el.dataset.tcmMk;
             });
-            for (const r of messageRows(p.list)) {
+            const rowsNow = messageRows(p.list);
+            const rowSet = new Set(rowsNow);
+            // anything marked earlier that isn't a row any more (Torn redrew the list) loses its marks,
+            // or a whole block of messages could be styled as a date line (greyed out)
+            p.list.querySelectorAll('.tcm-divider, .tcm-msg').forEach(el => {
+                if (!rowSet.has(el)) el.classList.remove('tcm-divider', 'tcm-msg', 'tcm-msg-self');
+            });
+            for (const r of rowsNow) {
                 const div = isDivider(r);
                 r.classList.toggle('tcm-divider', div);
                 r.classList.toggle('tcm-msg', !div);
